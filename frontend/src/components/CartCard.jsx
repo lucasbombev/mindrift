@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Button, Avatar } from './ui.jsx';
 import { Icon } from './Icons.jsx';
+import { SafeImage } from './SafeImage.jsx';
 import { brl, clientName, formatCountdown, formatElapsed, formatTime, paymentLabel, statusLabel } from '../lib/format.js';
 
-export function CartArt({ code }) {
+export function CartArt({ code, showCode = true }) {
   return (
     <div className="cart-art" aria-hidden="true">
       <svg viewBox="0 0 320 210" className="cart-art__svg" preserveAspectRatio="xMidYMid slice">
@@ -46,7 +47,7 @@ export function CartArt({ code }) {
           <path d="M250 152h22" />
         </g>
       </svg>
-      <span className="cart-art__code">{code}</span>
+      {showCode && <span className="cart-art__code">{code}</span>}
     </div>
   );
 }
@@ -104,11 +105,12 @@ export function CartCard({ cart, now, alertLeadSeconds, onStart, onRenew, onEnd,
     <article className={className} style={{ '--category-color': cart.category?.cor || '#f97316' }}>
       <div className="cart-card__media">
         {cart.fotoUrl ? (
-          <img
+          <SafeImage
             src={cart.fotoUrl}
             alt={`Brinquedo ${cart.codigo}`}
             className="cart-card__photo"
             loading="lazy"
+            fallback={<CartArt code={cart.codigo} showCode={false} />}
           />
         ) : (
           <CartArt code={cart.codigo} />
@@ -127,6 +129,7 @@ export function CartCard({ cart, now, alertLeadSeconds, onStart, onRenew, onEnd,
       </div>
 
       <div className="cart-card__body">
+        {cart.descricao && <p className="cart-card__desc">{cart.descricao}</p>}
         <div className="cart-card__top-actions">
           <button
             type="button"

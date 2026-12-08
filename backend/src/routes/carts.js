@@ -25,6 +25,7 @@ const createSchema = z.object({
   category_id: z.coerce.number().int().positive('Escolha a categoria.'),
   status: z.enum(STATUSES).optional(),
   capacidade_maxima: z.coerce.number().int().min(1).max(100).optional().default(1),
+  descricao: z.string().trim().max(120, 'A descrição deve ter no máximo 120 caracteres.').optional(),
   observacao: z.string().trim().max(200).optional(),
 });
 
@@ -33,6 +34,7 @@ const updateSchema = z.object({
   category_id: z.coerce.number().int().positive().optional(),
   status: z.enum(STATUSES).optional(),
   capacidade_maxima: z.coerce.number().int().min(1).max(100).optional(),
+  descricao: z.string().trim().max(120, 'A descrição deve ter no máximo 120 caracteres.').nullable().optional(),
   observacao: z.string().trim().max(200).nullable().optional(),
   remove_foto: z.enum(['0', '1']).optional(),
 });
@@ -126,8 +128,9 @@ export function createCartsRouter(db) {
       const info = db
         .prepare(
           `INSERT INTO carts
-            (tenant_id, category_id, codigo, qr_token, foto_url, capacidade_maxima, status, observacao, criado_em, atualizado_em)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (tenant_id, category_id, codigo, qr_token, foto_url, descricao,
+             capacidade_maxima, status, observacao, criado_em, atualizado_em)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           req.tenantId,
@@ -135,6 +138,7 @@ export function createCartsRouter(db) {
           body.codigo,
           crypto.randomUUID(),
           optionalPhoto(req),
+          body.descricao || null,
           body.capacidade_maxima || 1,
           body.status || 'disponivel',
           body.observacao || null,
@@ -203,6 +207,10 @@ export function createCartsRouter(db) {
       if (body.status !== undefined) {
         fields.push('status = ?');
         params.push(body.status);
+      }
+      if (body.descricao !== undefined) {
+        fields.push('descricao = ?');
+        params.push(body.descricao || null);
       }
       if (body.observacao !== undefined) {
         fields.push('observacao = ?');

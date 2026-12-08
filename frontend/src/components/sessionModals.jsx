@@ -155,7 +155,7 @@ function initialPricing() {
   return { modo: 'plano', planoId: null, minutos: 10, valorCentavos: 1000 };
 }
 
-export function StartSessionModal({ open, onClose, carts, preselectedCart, onSuccess }) {
+export function StartSessionModal({ open, onClose, carts, preselectedCart, onSuccess, lockCart = false }) {
   const { plans, loading: plansLoading, error: plansError } = usePlans(open);
   const [cartId, setCartId] = useState(preselectedCart?.id || carts[0]?.id || '');
   const [cliente, setCliente] = useState('');
@@ -245,23 +245,42 @@ export function StartSessionModal({ open, onClose, carts, preselectedCart, onSuc
         <InlineError>{error || plansError}</InlineError>
 
         <Field label="Brinquedo" required>
-          <div className="cart-picker">
-            {carts.length === 0 && <p className="muted">Nenhum brinquedo disponível.</p>}
-            {carts.map((cart) => (
-              <button
-                key={cart.id}
-                type="button"
-                className={`cart-chip ${Number(cartId) === cart.id ? 'is-selected' : ''}`}
-                onClick={() => setCartId(cart.id)}
-                disabled={loading}
-                style={{ '--category-color': cart.category?.cor }}
-              >
-                <span className="cart-chip__dot" />
-                <strong>{cart.codigo}</strong>
-                <small>{cart.category?.icone} {cart.category?.nome}{cart.capacidadeMaxima > 1 ? ` · ${cart.ocupacaoAtual || 0}/${cart.capacidadeMaxima}` : ''}</small>
-              </button>
-            ))}
-          </div>
+          {lockCart && selectedCart ? (
+            <div className="selected-cart-summary" style={{ '--category-color': selectedCart.category?.cor }}>
+              <span className="selected-cart-summary__dot" />
+              <div className="selected-cart-summary__text">
+                <strong>{selectedCart.codigo}</strong>
+                <small>
+                  {selectedCart.category?.icone} {selectedCart.category?.nome}
+                  {selectedCart.capacidadeMaxima > 1
+                    ? ` · ${selectedCart.ocupacaoAtual || 0}/${selectedCart.capacidadeMaxima} ocupados`
+                    : ''}
+                </small>
+                {selectedCart.descricao && (
+                  <span className="selected-cart-summary__desc">{selectedCart.descricao}</span>
+                )}
+              </div>
+              <Icon name="check" size={18} />
+            </div>
+          ) : (
+            <div className="cart-picker">
+              {carts.length === 0 && <p className="muted">Nenhum brinquedo disponível.</p>}
+              {carts.map((cart) => (
+                <button
+                  key={cart.id}
+                  type="button"
+                  className={`cart-chip ${Number(cartId) === cart.id ? 'is-selected' : ''}`}
+                  onClick={() => setCartId(cart.id)}
+                  disabled={loading}
+                  style={{ '--category-color': cart.category?.cor }}
+                >
+                  <span className="cart-chip__dot" />
+                  <strong>{cart.codigo}</strong>
+                  <small>{cart.category?.icone} {cart.category?.nome}{cart.capacidadeMaxima > 1 ? ` · ${cart.ocupacaoAtual || 0}/${cart.capacidadeMaxima}` : ''}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </Field>
 
         <Field

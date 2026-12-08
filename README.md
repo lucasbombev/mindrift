@@ -204,6 +204,9 @@ um registro de auditoria; ao sair, o acesso é encerrado e o token deixa de func
 - **Mais → Categorias**: criar, editar, ativar/desativar. Categorias com brinquedos não são apagadas;
   são desativadas para preservar o histórico.
 - Todo brinquedo exige uma categoria; o card mostra **cor + ícone + nome**.
+- **Mais → Brinquedos**: além de código, foto e status, cada brinquedo aceita uma
+  **descrição breve** opcional (ex.: “Carrinho vermelho”). Ela aparece abaixo do código nos cards do
+  painel e do cadastro — útil quando a foto não carrega.
 - O dashboard tem filtros por **categoria** e por **status**, persistidos por usuário no `localStorage`.
 - A aba **Em uso** tem **Renovar** (para timers com fim previsto) e **Encerrar**, e atualiza por Socket.IO.
 - **Mais → Planos**: um plano pode ser:
@@ -227,7 +230,11 @@ Categorias iniciais:
 
 ### Iniciar aluguel
 
-- Pelo dashboard: **Novo aluguel** ou **Iniciar aluguel** no card.
+- Pelo dashboard: **Novo aluguel** abre o fluxo guiado, com foco no QR Code. O botão
+  **Escanear QR Code** vai direto para a câmera e o link **Ver lista de brinquedos** abre uma busca
+  por código/descrição, com filtros por categoria e grade compacta (apenas brinquedos prontos para
+  alugar).
+- Também pelo atalho **Alugar** no menu inferior do celular.
 - Pelo QR: **Escanear** → câmera → tela do brinquedo → **Iniciar aluguel agora**.
 - O nome do cliente é **opcional**; se vazio, a UI mostra **“Cliente não informado”**.
 - Escolha plano (filtrado pela categoria) ou valor avulso.
@@ -726,6 +733,7 @@ npm run cert    # gera CA/certificado local
 | Câmera não abre | Permita a câmera no navegador; em iOS/Android use HTTPS. O campo manual continua disponível. |
 | QR abre “não reconhecido” | O QR é de outro negócio, foi excluído ou a etiqueta foi gerada em outro endereço. Gere novamente pelo HTTPS correto. |
 | QR aponta para localhost | A etiqueta foi impressa pelo admin em `localhost`; abra o admin pelo Tailscale e baixe novamente. |
+| Foto não aparece no celular | A API devolve `/uploads/...` relativo ao domínio atual; URLs antigas com `localhost`/IP são normalizadas automaticamente. Se o arquivo não existir, o card mostra o placeholder de brinquedo em vez de imagem quebrada. Confirme se a foto está em `backend/uploads`. |
 | Admin não vê backups | Backups/infra ficam no menu **Sistema** exclusivo do superadmin; o admin do tenant vê apenas o indicador de sistema. |
 | Login de tenant inativo | O superadmin precisa reativar o negócio. |
 | Porta 3000 em uso | Feche o outro processo ou altere `PORT`. |

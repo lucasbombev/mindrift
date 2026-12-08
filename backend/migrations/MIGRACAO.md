@@ -159,3 +159,12 @@ consultas de ocupação. O status `lotado` é calculado pela API a partir de
 `count(sessões ativas) >= capacidade_maxima`; ele não é gravado no banco.
 
 Schema de referência: [`006_capacidade_coletiva.sql`](./006_capacidade_coletiva.sql).
+
+## Migração 007 (v9) — descrição breve do brinquedo
+
+Adiciona `carts.descricao TEXT` (opcional). O campo aparece no cadastro/edição
+como “Descrição breve” e é exibido abaixo do código nos cards do dashboard e da
+tela de brinquedos, ajudando a identificar o equipamento quando a foto falha.
+O runner cria backup antes do `ALTER TABLE` e registra a versão 9.
+
+Schema de referência: [`007_descricao_brinquedo.sql`](./007_descricao_brinquedo.sql).

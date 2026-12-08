@@ -53,9 +53,27 @@ test('carrinhos: lista, upload de foto, código único e validação de imagem',
     .field('codigo', 'C05')
     .field('category_id', String(categories[0].id))
     .field('status', 'disponivel')
+    .field('descricao', 'Carrinho vermelho')
     .attach('foto', jpeg, { filename: 'carrinho.jpg', contentType: 'image/jpeg' });
   assert.equal(created.status, 201);
   assert.match(created.body.item.fotoUrl, /^\/uploads\/.+\.jpg$/);
+  assert.equal(created.body.item.descricao, 'Carrinho vermelho');
+
+  const updatedDescription = await request(ctx.app)
+    .patch(`/api/carts/${created.body.item.id}`)
+    .set(auth(adminToken))
+    .field('descricao', 'Pula-pula azul');
+  assert.equal(updatedDescription.status, 200);
+  assert.equal(updatedDescription.body.item.descricao, 'Pula-pula azul');
+
+  // URLs antigas gravadas com host absoluto (localhost/IP da rede) devem sair
+  // da API como caminho relativo, para funcionar em qualquer domínio.
+  ctx.db
+    .prepare('UPDATE carts SET foto_url = ? WHERE id = ?')
+    .run('http://localhost:3000/uploads/antiga.jpg', created.body.item.id);
+  const normalized = await request(ctx.app).get('/api/carts').set(auth(adminToken));
+  const normalizedCart = normalized.body.items.find((item) => item.id === created.body.item.id);
+  assert.equal(normalizedCart.fotoUrl, '/uploads/antiga.jpg');
 
   const photo = await request(ctx.app).get(created.body.item.fotoUrl);
   assert.equal(photo.status, 200);

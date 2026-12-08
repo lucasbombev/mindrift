@@ -8,6 +8,7 @@ import { brl, clientName, formatCountdown, formatElapsed, formatTime } from '../
 import { Button, EmptyState, PageHeader, Spinner } from '../components/ui.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { CartArt } from '../components/CartCard.jsx';
+import { SafeImage } from '../components/SafeImage.jsx';
 import { EndSessionModal, RenewSessionModal } from '../components/sessionModals.jsx';
 
 export function ActiveSessionsPage() {
@@ -122,7 +123,12 @@ export function ActiveSessionsPage() {
               <article id={`session-${session.id}`} key={session.id} className={`active-session-card ${open ? 'is-open' : ''} ${countdown.expired ? 'is-expired' : ''} ${highlight === session.id ? 'is-highlighted' : ''}`}>
                 <div className="active-session-card__media">
                   {session.cartFotoUrl ? (
-                    <img src={session.cartFotoUrl} alt={`Veículo ${session.cartCodigo}`} loading="lazy" />
+                    <SafeImage
+                      src={session.cartFotoUrl}
+                      alt={`Veículo ${session.cartCodigo}`}
+                      loading="lazy"
+                      fallback={<CartArt code={session.cartCodigo} />}
+                    />
                   ) : (
                     <CartArt code={session.cartCodigo} />
                   )}
@@ -135,6 +141,9 @@ export function ActiveSessionsPage() {
                     <div>
                       <span className="eyebrow">{open ? 'Timer livre' : 'Timer com fim previsto'}</span>
                       <h2>{session.cartCodigo}</h2>
+                      {session.cartDescricao && (
+                        <p className="active-session-card__desc">{session.cartDescricao}</p>
+                      )}
                       <p>{clientName(session.clienteNome)} · {session.planoNome}</p>
                     </div>
                     <div className={`active-session-timer ${open ? 'is-open' : ''} ${countdown.expired ? 'is-expired' : ''}`}>

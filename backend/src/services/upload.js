@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { config } from '../config.js';
 import { badRequest } from '../utils/errors.js';
+import { normalizePhotoUrl } from '../utils/media.js';
 
 const ALLOWED_MIME = new Map([
   ['image/jpeg', '.jpg'],
@@ -71,6 +72,9 @@ export function removeUploadedFile(filename) {
 }
 
 export function removeUploadedByUrl(url) {
-  if (!url || !url.startsWith('/uploads/')) return;
-  removeUploadedFile(url.slice('/uploads/'.length));
+  const normalized = normalizePhotoUrl(url);
+  if (!normalized) return;
+  const pathname = normalized.split('?')[0].split('#')[0];
+  if (!pathname.startsWith('/uploads/')) return;
+  removeUploadedFile(pathname.slice('/uploads/'.length));
 }

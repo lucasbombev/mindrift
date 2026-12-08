@@ -11,6 +11,7 @@ import { ActiveSessionsPage } from './pages/ActiveSessionsPage.jsx';
 import { HistoryPage } from './pages/HistoryPage.jsx';
 import { ReportsPage } from './pages/ReportsPage.jsx';
 import { CartsPage } from './pages/CartsPage.jsx';
+import { NewRentalPage } from './pages/NewRentalPage.jsx';
 import { PlansPage } from './pages/PlansPage.jsx';
 import { UsersPage } from './pages/UsersPage.jsx';
 import { CashPage } from './pages/CashPage.jsx';
@@ -112,6 +113,7 @@ function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="em-uso" element={<ActiveSessionsPage />} />
+        <Route path="novo-aluguel" element={<NewRentalPage />} />
         <Route path="scan" element={<ScanPage />} />
         <Route path="scan/:qrToken" element={<ScanPage />} />
         <Route path="historico" element={<HistoryPage />} />

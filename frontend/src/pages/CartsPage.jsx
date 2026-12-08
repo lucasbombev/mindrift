@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { brl, clientName, formatTime, statusLabel } from '../lib/format.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { CartArt } from '../components/CartCard.jsx';
+import { SafeImage } from '../components/SafeImage.jsx';
 import {
   Badge,
   Button,
@@ -37,6 +38,7 @@ function CartFormModal({ cart, categories, onClose, onSaved }) {
     cart?.status === 'em_uso' ? 'disponivel' : cart?.status || 'disponivel',
   );
   const [observacao, setObservacao] = useState(cart?.observacao || '');
+  const [descricao, setDescricao] = useState(cart?.descricao || '');
   const [capacidade, setCapacidade] = useState(cart?.capacidadeMaxima || 1);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(cart?.fotoUrl || '');
@@ -92,6 +94,7 @@ function CartFormModal({ cart, categories, onClose, onSaved }) {
       formData.append('codigo', codigo.trim().toUpperCase());
       formData.append('category_id', String(categoryId));
       if (!active) formData.append('status', status);
+      formData.append('descricao', descricao.trim());
       formData.append('observacao', observacao.trim());
       formData.append('capacidade_maxima', String(capacidade));
       if (file) formData.append('foto', file);
@@ -113,7 +116,7 @@ function CartFormModal({ cart, categories, onClose, onSaved }) {
       open
       onClose={onClose}
       title={isEdit ? `Editar brinquedo ${cart.codigo}` : 'Novo brinquedo'}
-      subtitle="Código único, status e foto."
+      subtitle="Código único, descrição breve, status e foto."
       icon="cart"
       dismissible={!loading}
       footer={
@@ -128,7 +131,17 @@ function CartFormModal({ cart, categories, onClose, onSaved }) {
         <div className="photo-field">
           <div className="photo-field__preview">
             {preview ? (
-              <img src={preview} alt="Prévia do brinquedo" />
+              <SafeImage
+                src={preview}
+                alt="Prévia do brinquedo"
+                loading="eager"
+                fallback={
+                  <div className="photo-field__empty">
+                    <Icon name="camera" size={30} />
+                    <span>Foto indisponível</span>
+                  </div>
+                }
+              />
             ) : (
               <div className="photo-field__empty">
                 <Icon name="camera" size={30} />
@@ -200,6 +213,20 @@ function CartFormModal({ cart, categories, onClose, onSaved }) {
             </Select>
           </Field>
         </div>
+        <Field
+          label="Descrição breve"
+          htmlFor="cart-descricao"
+          hint="Opcional. Ex.: Carrinho vermelho, Pula-pula azul. Ajuda a identificar o brinquedo mesmo sem foto."
+        >
+          <Input
+            id="cart-descricao"
+            value={descricao}
+            onChange={(event) => setDescricao(event.target.value)}
+            maxLength={120}
+            placeholder="Ex.: Carrinho vermelho, Pula-pula azul"
+            disabled={loading}
+          />
+        </Field>
         <Field
           label="Capacidade máxima"
           htmlFor="cart-capacidade"
@@ -368,7 +395,12 @@ export function CartsPage() {
               <article key={cart.id} className={`admin-cart admin-cart--${cart.status}`}>
                 <div className="admin-cart__media">
                   {cart.fotoUrl ? (
-                    <img src={cart.fotoUrl} alt={`Brinquedo ${cart.codigo}`} loading="lazy" />
+                    <SafeImage
+                      src={cart.fotoUrl}
+                      alt={`Brinquedo ${cart.codigo}`}
+                      loading="lazy"
+                      fallback={<CartArt code={cart.codigo} />}
+                    />
                   ) : (
                     <CartArt code={cart.codigo} />
                   )}
@@ -380,6 +412,7 @@ export function CartsPage() {
                   <div className="admin-cart__head">
                     <div>
                       <h2>{cart.codigo}</h2>
+                      {cart.descricao && <p className="admin-cart__desc">{cart.descricao}</p>}
                       <span className="admin-cart__category" style={{ '--category-color': cart.category?.cor }}>
                         {cart.category?.icone} {cart.category?.nome || 'Sem categoria'} · cap. {cart.capacidadeMaxima || 1} ·{' '}
                         {STATUS_OPTIONS.find((item) => item.value === cart.status)?.label || statusLabel(cart.status)}

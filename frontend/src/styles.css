@@ -4574,6 +4574,54 @@ body:has(.bottom-nav) .pwa-update-banner {
   flex-wrap: wrap;
 }
 
+.selected-cart-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  border: 1.5px solid var(--line-strong);
+  border-left: 4px solid var(--category-color, var(--orange));
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.selected-cart-summary > .icon {
+  color: var(--green-strong);
+  flex: 0 0 auto;
+}
+
+.selected-cart-summary__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--green-strong);
+  flex: 0 0 auto;
+}
+
+.selected-cart-summary__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-cart-summary__text strong {
+  font-family: var(--mono);
+  font-size: 17px;
+}
+
+.selected-cart-summary__text small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.selected-cart-summary__desc {
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
 .cart-chip {
   display: inline-flex;
   align-items: center;
@@ -6938,4 +6986,371 @@ body:has(.bottom-nav) .pwa-update-banner {
   .global-qr-section__actions { flex-direction: row; align-items: center; }
   .global-qr-section__actions img { width: 64px; height: 64px; }
   .global-qr-section__actions .btn { flex: 1; }
+}
+
+/* ---------------- Descrição do brinquedo ---------------- */
+
+.cart-card__desc {
+  margin: -2px 0 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.admin-cart__desc {
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------------- Novo aluguel ---------------- */
+
+.rental-page {
+  padding-bottom: 8px;
+}
+
+.rental-scan-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  width: min(560px, 100%);
+  margin: 20px auto 16px;
+  padding: 26px 22px 22px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 0, rgba(249, 115, 22, 0.18), transparent 58%),
+    var(--navy);
+  color: #fff;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.rental-scan-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: var(--yellow);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.rental-scan-card__icon {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin: 4px 0 2px;
+  border-radius: 28px;
+  color: var(--yellow);
+  background: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  box-shadow: inset 0 0 40px rgba(249, 115, 22, 0.12);
+}
+
+.rental-scan-card h2 {
+  max-width: 26ch;
+  font-size: 22px;
+  line-height: 1.22;
+}
+
+.rental-scan-card p {
+  max-width: 42ch;
+  color: #cbd5e1;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.rental-scan-card .btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.rental-list-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.rental-list-link:hover {
+  color: #fff;
+}
+
+.rental-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.rental-search {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rental-search__field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding-left: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+}
+
+.rental-search__field:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16);
+}
+
+.rental-search__field .icon {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.rental-search__field .input {
+  border: 0;
+  background: transparent;
+  padding-left: 0;
+  min-height: 46px;
+  box-shadow: none;
+}
+
+.rental-search__field .input:focus {
+  box-shadow: none;
+}
+
+.rental-search__clear {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.rental-search > .btn {
+  flex: 0 0 auto;
+}
+
+.rental-picker__count {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.rental-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.rental-option {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.rental-option:hover {
+  border-color: var(--orange);
+  box-shadow: var(--shadow);
+}
+
+.rental-option:active {
+  transform: scale(0.985);
+}
+
+.rental-option:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.45);
+  outline-offset: 2px;
+}
+
+.rental-option__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #111c2e;
+}
+
+.rental-option__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rental-option__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: rgba(251, 191, 36, 0.85);
+  background: radial-gradient(circle at 50% 40%, rgba(249, 115, 22, 0.24), #111c2e 70%);
+}
+
+.rental-option__media .cart-art__code {
+  display: none;
+}
+
+.rental-option__code {
+  position: absolute;
+  left: 9px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(11, 18, 32, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 800;
+  backdrop-filter: blur(4px);
+}
+
+.rental-option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px 11px;
+}
+
+.rental-option__body strong {
+  font-size: 14px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rental-option__meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.rental-option__status {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.rental-option__status--em_uso {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.rental-option__status--carregando {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.rental-option__status--manutencao {
+  background: var(--gray-soft);
+  color: var(--gray);
+}
+
+@media (max-width: 560px) {
+  .rental-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .rental-scan-card {
+    margin-top: 10px;
+    padding: 22px 17px 18px;
+  }
+
+  .rental-scan-card h2 {
+    font-size: 19px;
+  }
+
+  .rental-scan-card__icon {
+    width: 88px;
+    height: 88px;
+    border-radius: 24px;
+  }
+
+  .rental-search > .btn span {
+    display: none;
+  }
+
+  .rental-search > .btn {
+    width: 48px;
+    padding: 0;
+  }
+
+  .rental-option__body {
+    padding: 8px 9px 9px;
+  }
+
+  .rental-option__body strong {
+    font-size: 12.5px;
+  }
+
+  .rental-option__meta {
+    font-size: 10px;
+  }
+}
+
+.active-session-card__head p.active-session-card__desc {
+  margin: -1px 0 2px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

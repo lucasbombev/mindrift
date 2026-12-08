@@ -3,6 +3,7 @@ import { getSetting } from '../db.js';
 import { buildReceipts, filterReceipts, sessionAmounts } from './payments.js';
 import { serializeCategory } from './categories.js';
 import { cartCapacity, computedCartStatus } from './cartCapacity.js';
+import { normalizePhotoUrl } from '../utils/media.js';
 
 export function serializeCart(row, activeCount = 0) {
   const count = Number(row.ocupacao_atual ?? activeCount) || 0;
@@ -11,8 +12,9 @@ export function serializeCart(row, activeCount = 0) {
   return {
     id: row.id,
     codigo: row.codigo,
+    descricao: row.descricao || null,
     qrToken: row.qr_token || null,
-    fotoUrl: row.foto_url || null,
+    fotoUrl: normalizePhotoUrl(row.foto_url),
     status,
     statusOperacional: row.status,
     capacidadeMaxima: capacity,
@@ -64,6 +66,7 @@ export function getDashboard(db, tenantId) {
   const activeRows = db
     .prepare(
       `SELECT s.*, c.codigo AS cart_codigo, c.category_id AS cart_category_id,
+              c.foto_url AS cart_foto_url, c.descricao AS cart_descricao,
               c.capacidade_maxima AS cart_capacidade_maxima,
               cat.nome AS cart_category_nome, cat.icone AS cart_category_icone,
               cat.cor AS cart_category_cor, u.nome AS operador_nome
@@ -91,6 +94,8 @@ export function getDashboard(db, tenantId) {
       id: row.id,
       cartId: row.cart_id,
       cartCodigo: row.cart_codigo,
+      cartDescricao: row.cart_descricao || null,
+      cartFotoUrl: normalizePhotoUrl(row.cart_foto_url),
       cartCategoryId: row.cart_category_id ?? null,
       cartCategoryNome: row.cart_category_nome || null,
       cartCategoryIcone: row.cart_category_icone || null,

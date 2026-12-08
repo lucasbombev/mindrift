@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS carts (
   codigo TEXT NOT NULL COLLATE NOCASE,
   qr_token TEXT NOT NULL,
   foto_url TEXT,
+  descricao TEXT,
   capacidade_maxima INTEGER NOT NULL DEFAULT 1 CHECK (capacidade_maxima >= 1),
   status TEXT NOT NULL DEFAULT 'disponivel'
     CHECK (status IN ('disponivel', 'em_uso', 'carregando', 'manutencao')),
@@ -607,6 +608,20 @@ function migrateV8(db, { makeBackup = true } = {}) {
   db.pragma('user_version = 8');
 }
 
+
+/** v9 — descrição breve do brinquedo, exibida abaixo do código nos cards. */
+function migrateV9(db, { makeBackup = true } = {}) {
+  const cols = tableColumns(db, 'carts');
+  if (!cols.has('descricao')) {
+    if (makeBackup && tableExists(db, 'carts')) createMigrationBackup(db);
+    db.exec('ALTER TABLE carts ADD COLUMN descricao TEXT');
+  }
+  db.exec(SCHEMA_TABLES);
+  db.exec(SCHEMA_INDEXES);
+  db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (9, ?)').run(nowIso());
+  db.pragma('user_version = 9');
+}
+
 export function ensureDefaultTenant(db) {
   let tenant = db.prepare("SELECT * FROM tenants WHERE slug = 'default'").get();
   if (!tenant) {
@@ -641,6 +656,7 @@ export function openDb(filePath = config.dbPath) {
     migrateV6(db, { makeBackup: usersExist });
     migrateV7(db, { makeBackup: usersExist });
     migrateV8(db, { makeBackup: usersExist });
+    migrateV9(db, { makeBackup: usersExist });
     ensureDefaultTenant(db);
   } else {
     migrateLegacy(db);
@@ -650,6 +666,7 @@ export function openDb(filePath = config.dbPath) {
     migrateV6(db, { makeBackup: false });
     migrateV7(db, { makeBackup: false });
     migrateV8(db, { makeBackup: false });
+    migrateV9(db, { makeBackup: false });
   }
 
   return db;

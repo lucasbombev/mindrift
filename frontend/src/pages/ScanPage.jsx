@@ -263,6 +263,7 @@ function ScanResult({ token, onScanAnother }) {
           onClose={() => setModal(null)}
           carts={[cart]}
           preselectedCart={cart}
+          lockCart
           onSuccess={() => { setModal(null); load(); }}
         />
       )}

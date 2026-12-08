@@ -4,9 +4,11 @@ import { logEvent } from './audit.js';
 import { sessionAmounts } from './payments.js';
 import { logCartStatus } from './cartStatus.js';
 import { cartCapacity, computedCartStatus } from './cartCapacity.js';
+import { normalizePhotoUrl } from '../utils/media.js';
 
 export const SESSION_SELECT = `
   SELECT s.*, c.codigo AS cart_codigo, c.foto_url AS cart_foto_url,
+         c.descricao AS cart_descricao,
          c.category_id AS cart_category_id,
          c.capacidade_maxima AS cart_capacidade_maxima,
          (SELECT COUNT(*) FROM sessions s2
@@ -31,7 +33,8 @@ export function serializeSession(row) {
     id: row.id,
     cartId: row.cart_id,
     cartCodigo: row.cart_codigo || null,
-    cartFotoUrl: row.cart_foto_url || null,
+    cartDescricao: row.cart_descricao || null,
+    cartFotoUrl: normalizePhotoUrl(row.cart_foto_url),
     cartCategoryId: row.cart_category_id ?? null,
     cartCategoryNome: row.cart_category_nome || null,
     cartCategoryIcone: row.cart_category_icone || null,

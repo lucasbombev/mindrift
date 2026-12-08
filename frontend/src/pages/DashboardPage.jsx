@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { alertFeedback, audioReady, primeAudio, subscribeAudio } from '../lib/audio.js';
 import { brl, formatTime, greeting, todayLong } from '../lib/format.js';
@@ -63,6 +63,7 @@ function DashboardSkeleton() {
 export function DashboardPage() {
   const { isAdmin, user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -239,8 +240,7 @@ export function DashboardPage() {
             icon="play"
             size="sm"
             className="dashboard-hero__start"
-            onClick={() => startableCarts[0] && setModal({ type: 'start', cart: startableCarts[0] })}
-            disabled={!startableCarts.length}
+            onClick={() => navigate('/novo-aluguel')}
           >
             Novo aluguel
           </Button>
