@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import {
   Badge,
   Button,
+  EmptyState,
   Field,
   InlineError,
   Input,
@@ -153,6 +154,13 @@ function PricingSelector({ plans, pricing, setPricing, disabled, loading }) {
 
 function initialPricing() {
   return { modo: 'plano', planoId: null, minutos: 10, valorCentavos: 1000 };
+}
+
+function normalizeSearch(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 export function StartSessionModal({ open, onClose, carts, preselectedCart, onSuccess, lockCart = false }) {
@@ -840,6 +848,8 @@ export function ValueModal({ open, onClose, session, onSuccess }) {
   );
 }
 
+const CANCEL_REASONS = ['Desistência', 'Erro de operação', 'Troca de brinquedo'];
+
 export function CancelSessionModal({ open, onClose, session, onSuccess }) {
   const [motivo, setMotivo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -852,7 +862,10 @@ export function CancelSessionModal({ open, onClose, session, onSuccess }) {
     setError('');
     try {
       await api.post(`/sessions/${session.id}/cancel`, { motivo: motivo.trim() });
-      toast('Sessão cancelada e mantida no histórico.', { type: 'success' });
+      toast('Sessão cancelada sem cobrança e mantida no histórico.', {
+        type: 'success',
+        title: 'Aluguel cancelado',
+      });
       onSuccess?.();
     } catch (err) {
       setError(err.message);
@@ -871,16 +884,28 @@ export function CancelSessionModal({ open, onClose, session, onSuccess }) {
       dismissible={!loading}
       footer={
         <Button variant="danger" loading={loading} icon="close" onClick={submit} block>
-          Cancelar sessão
+          Cancelar sem cobrar
         </Button>
       }
     >
       <div className="stack">
         <InlineError>{error}</InlineError>
         <InfoNote tone="warning" icon="alert">
-          O cancelamento não apaga a sessão: ela fica no histórico com o motivo e não entra no
-          faturamento. Se houver pagamento, ele deixa de contar no caixa.
+          A sessão é encerrada agora com status <strong>cancelada</strong> e valor{' '}
+          <strong>zerado</strong>. Nenhuma cobrança entra no caixa. O motivo fica na auditoria.
         </InfoNote>
+        <div className="quick-reasons" aria-label="Motivos rápidos">
+          {CANCEL_REASONS.map((reason) => (
+            <button
+              key={reason}
+              type="button"
+              className={`filter-chip ${motivo === reason ? 'is-active' : ''}`}
+              onClick={() => setMotivo(reason)}
+            >
+              {reason}
+            </button>
+          ))}
+        </div>
         <Field label="Motivo" htmlFor="motivo-cancel" required>
           <Textarea
             id="motivo-cancel"
@@ -895,6 +920,198 @@ export function CancelSessionModal({ open, onClose, session, onSuccess }) {
   );
 }
 
+
+export function TransferSessionModal({ open, onClose, session, onSuccess }) {
+  const [carts, setCarts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    setLoading(true);
+    setError('');
+    setTargetId('');
+    setQuery('');
+    setMotivo('');
+    api
+      .get('/carts')
+      .then((data) => {
+        if (alive) setCarts(data.items || []);
+      })
+      .catch((err) => {
+        if (alive) setError(err.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  const destinations = useMemo(() => {
+    const term = normalizeSearch(query.trim());
+    return carts.filter((cart) => {
+      if (Number(cart.id) === Number(session.cartId)) return false;
+      const capacity = Math.max(1, Number(cart.capacidadeMaxima) || 1);
+      const occupancy = Number(cart.ocupacaoAtual) || 0;
+      if (cart.status === 'carregando' || cart.status === 'manutencao') return false;
+      if (occupancy >= capacity) return false;
+      if (!term) return true;
+      return normalizeSearch(
+        [cart.codigo, cart.descricao, cart.category?.nome].filter(Boolean).join(' '),
+      ).includes(term);
+    });
+  }, [carts, query, session.cartId]);
+
+  const submit = async () => {
+    if (!targetId) return setError('Escolha o brinquedo de destino.');
+    setSubmitting(true);
+    setError('');
+    try {
+      const data = await api.post(`/sessions/${session.id}/transfer`, {
+        cart_id: Number(targetId),
+        motivo: motivo.trim() || undefined,
+      });
+      const target = carts.find((cart) => Number(cart.id) === Number(targetId));
+      toast(
+        `Sessão transferida de ${session.cartCodigo} para ${target?.codigo || 'o novo brinquedo'} sem resetar o timer.`,
+        { type: 'success', title: 'Transferência concluída' },
+      );
+      onSuccess?.(data.sessao);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Transferir de brinquedo"
+      subtitle={`${session.cartCodigo} · ${clientName(session.clienteNome)}`}
+      icon="arrowRight"
+      dismissible={!submitting}
+      footer={
+        <Button
+          size="lg"
+          loading={submitting}
+          icon="arrowRight"
+          onClick={submit}
+          disabled={!targetId}
+          block
+        >
+          Transferir e manter timer
+        </Button>
+      }
+    >
+      <div className="stack">
+        <InlineError>{error}</InlineError>
+        <InfoNote icon="timer">
+          O <strong>timer continua correndo</strong>: a sessão, o horário de início e o término
+          previsto não mudam. Apenas o brinquedo associado é atualizado.
+        </InfoNote>
+        <div className="session-preview session-preview--compact">
+          <div>
+            <span>Brinquedo atual</span>
+            <strong>{session.cartCodigo}</strong>
+          </div>
+          <div>
+            <span>Cliente</span>
+            <strong>{clientName(session.clienteNome)}</strong>
+          </div>
+          <div>
+            <span>Término previsto</span>
+            <strong>{session.fimPrevistoEm ? formatTime(session.fimPrevistoEm) : 'Timer livre'}</strong>
+          </div>
+        </div>
+
+        <Field label="Buscar destino" htmlFor="transfer-search">
+          <Input
+            id="transfer-search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Código, descrição ou categoria…"
+            maxLength={60}
+            disabled={submitting}
+          />
+        </Field>
+
+        <div>
+          <span className="field__label">Brinquedo de destino</span>
+          {loading ? (
+            <div className="center-pad">
+              <Spinner size={24} />
+            </div>
+          ) : destinations.length === 0 ? (
+            <EmptyState
+              compact
+              icon="cart"
+              title="Nenhum destino livre"
+              text="Libere um brinquedo ou encerre uma sessão para transferir."
+            />
+          ) : (
+            <div className="transfer-target-list">
+              {destinations.map((cart) => {
+                const capacity = Math.max(1, Number(cart.capacidadeMaxima) || 1);
+                const occupancy = Number(cart.ocupacaoAtual) || 0;
+                const selected = Number(targetId) === Number(cart.id);
+                return (
+                  <button
+                    key={cart.id}
+                    type="button"
+                    className={`transfer-target ${selected ? 'is-selected' : ''}`}
+                    onClick={() => setTargetId(String(cart.id))}
+                    disabled={submitting}
+                    aria-pressed={selected}
+                  >
+                    <span
+                      className="transfer-target__dot"
+                      style={{ background: cart.category?.cor || 'var(--orange)' }}
+                    />
+                    <span className="transfer-target__text">
+                      <strong>{cart.codigo}</strong>
+                      <small>
+                        {cart.category?.icone} {cart.category?.nome || 'Sem categoria'}
+                        {cart.descricao ? ` · ${cart.descricao}` : ''}
+                      </small>
+                    </span>
+                    <span className="transfer-target__slots">
+                      {occupancy}/{capacity}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <Field
+          label="Motivo (opcional)"
+          htmlFor="transfer-motivo"
+          hint="Ex.: brinquedo A apresentou falha, criança quis trocar."
+        >
+          <Input
+            id="transfer-motivo"
+            value={motivo}
+            onChange={(event) => setMotivo(event.target.value)}
+            maxLength={200}
+            disabled={submitting}
+          />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
 function eventDescription(event) {
   const payload = event.payload || {};
   switch (event.tipo) {
@@ -902,12 +1119,16 @@ function eventDescription(event) {
       return `${payload.plano || 'Plano'} · ${payload.minutos || '—'} min · ${brl(payload.valorCentavos || 0)}`;
     case 'renovacao':
       return `+${payload.minutosAdicionados} min · +${brl(payload.valorAdicionadoCentavos || 0)}`;
+    case 'transferencia':
+      return `${payload.deCartCodigo || 'Brinquedo'} → ${payload.paraCartCodigo || 'Brinquedo'}${
+        payload.motivo ? ` · ${payload.motivo}` : ''
+      }`;
     case 'encerramento':
       return `${formatDuration(payload.duracaoSegundos || 0)} · ${payload.pago ? 'pago' : 'pendente'}`;
     case 'pagamento':
       return `${payload.pago === false ? 'Desmarcado' : `${brl(payload.valorCentavos || 0)} · ${paymentLabel(payload.formaPagamento)}`}`;
     case 'cancelamento':
-      return payload.motivo || 'Sessão cancelada';
+      return `${payload.motivo || 'Sessão cancelada'} · sem cobrança`;
     case 'edicao_valor':
       return `${brl(payload.valorAnteriorCentavos || 0)} → ${brl(payload.valorNovoCentavos || 0)}`;
     case 'edicao_cliente':
@@ -922,6 +1143,7 @@ function eventDescription(event) {
 const EVENT_LABEL = {
   inicio: 'Início',
   renovacao: 'Renovação',
+  transferencia: 'Transferência',
   encerramento: 'Encerramento',
   pagamento: 'Pagamento',
   cancelamento: 'Cancelamento',

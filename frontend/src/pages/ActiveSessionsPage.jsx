@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
-import { useAuth } from '../context/AuthContext.jsx';
 import { useSocketEvent } from '../context/SocketContext.jsx';
 import { useNow } from '../hooks/useServerClock.js';
 import { brl, clientName, formatCountdown, formatElapsed, formatTime } from '../lib/format.js';
@@ -9,16 +8,22 @@ import { Button, EmptyState, PageHeader, Spinner } from '../components/ui.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { CartArt } from '../components/CartCard.jsx';
 import { SafeImage } from '../components/SafeImage.jsx';
-import { EndSessionModal, RenewSessionModal } from '../components/sessionModals.jsx';
+import {
+  CancelSessionModal,
+  EndSessionModal,
+  RenewSessionModal,
+  TransferSessionModal,
+} from '../components/sessionModals.jsx';
 
 export function ActiveSessionsPage() {
-  const { isAdmin } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [serverOffset, setServerOffset] = useState(0);
   const [endSession, setEndSession] = useState(null);
   const [renewSession, setRenewSession] = useState(null);
+  const [cancelSession, setCancelSession] = useState(null);
+  const [transferSession, setTransferSession] = useState(null);
   const [searchParams] = useSearchParams();
   const [highlight, setHighlight] = useState(null);
   const targetSessionId = Number(searchParams.get('session')) || null;
@@ -110,7 +115,7 @@ export function ActiveSessionsPage() {
           icon="timer"
           title="Nenhum veículo em uso"
           text="Quando um aluguel começar, ele aparece aqui com o timer ao vivo."
-          action={<Link className="btn btn--primary" to="/">Voltar ao painel</Link>}
+          action={<Link className="btn btn--primary" to="/">Iniciar um aluguel</Link>}
         />
       ) : (
         <div className="active-session-list">
@@ -160,8 +165,13 @@ export function ActiveSessionsPage() {
                     {!open && (
                       <Button variant="secondary" icon="plus" onClick={() => setRenewSession(session)}>Renovar</Button>
                     )}
+                    <Button variant="secondary" icon="arrowRight" onClick={() => setTransferSession(session)}>
+                      Transferir
+                    </Button>
                     <Button variant="success" icon="stop" onClick={() => setEndSession(session)}>Encerrar aluguel</Button>
-                    {isAdmin && <Link className="btn btn--ghost" to="/historico">Ver histórico</Link>}
+                    <Button variant="dangerGhost" icon="close" onClick={() => setCancelSession(session)}>
+                      Cancelar
+                    </Button>
                   </div>
                 </div>
               </article>
@@ -187,6 +197,24 @@ export function ActiveSessionsPage() {
           offset={serverOffset}
           onClose={() => setRenewSession(null)}
           onSuccess={() => { setRenewSession(null); load(true); }}
+        />
+      )}
+
+      {transferSession && (
+        <TransferSessionModal
+          open
+          session={transferSession}
+          onClose={() => setTransferSession(null)}
+          onSuccess={() => { setTransferSession(null); load(true); }}
+        />
+      )}
+
+      {cancelSession && (
+        <CancelSessionModal
+          open
+          session={cancelSession}
+          onClose={() => setCancelSession(null)}
+          onSuccess={() => { setCancelSession(null); load(true); }}
         />
       )}
     </div>

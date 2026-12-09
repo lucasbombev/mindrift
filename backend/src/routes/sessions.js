@@ -18,6 +18,7 @@ import {
   serializeSession,
   setPayment,
   startSession,
+  transferSession,
 } from '../services/sessions.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { parsePagination } from '../utils/errors.js';
@@ -62,6 +63,11 @@ const clientSchema = z.object({
 
 const cancelSchema = z.object({
   motivo: z.string().trim().min(3, 'Informe o motivo do cancelamento.').max(300),
+});
+
+const transferSchema = z.object({
+  cart_id: z.coerce.number().int().positive('Escolha o brinquedo de destino.'),
+  motivo: z.string().trim().max(200).optional().nullable(),
 });
 
 const valueSchema = z.object({
@@ -243,7 +249,18 @@ export function createSessionsRouter(db) {
     }
   });
 
-  router.post('/:id/cancel', requireAdmin, (req, res, next) => {
+  router.post('/:id/transfer', (req, res, next) => {
+    try {
+      const body = transferSchema.parse(req.body);
+      const session = transferSession(db, req.tenantId, Number(req.params.id), body, req.user);
+      broadcast(req);
+      res.json({ sessao: session, serverNow: new Date().toISOString() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/cancel', (req, res, next) => {
     try {
       const body = cancelSchema.parse(req.body);
       const session = cancelSession(db, req.tenantId, Number(req.params.id), body, req.user);

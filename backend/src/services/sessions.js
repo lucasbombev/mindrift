@@ -1,4 +1,4 @@
-import { badRequest, conflict, notFound } from '../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { addMinutes, nowIso } from '../utils/time.js';
 import { logEvent } from './audit.js';
 import { sessionAmounts } from './payments.js';
@@ -582,6 +582,11 @@ export function cancelSession(db, tenantId, id, input, operator) {
       .get(id, tenantId);
     if (!row) throw notFound('Sessão não encontrada.');
     if (row.status === 'cancelada') throw conflict('Sessão já está cancelada.');
+    // Operadores cancelam a sessão ativa em que estão trabalhando. Cancelar
+    // uma sessão já encerrada (correção de histórico) continua sendo admin.
+    if (row.status !== 'em_andamento' && operator.role !== 'admin') {
+      throw forbidden('Apenas administradores podem cancelar sessões já encerradas.');
+    }
 
     const now = new Date();
     const endedAt = row.encerrado_em || now.toISOString();
@@ -591,8 +596,11 @@ export function cancelSession(db, tenantId, id, input, operator) {
 
     db.prepare(
       `UPDATE sessions SET status = 'cancelada', motivo_cancelamento = ?,
-       encerrado_em = ?, duracao_segundos = ?, atualizado_em = ?, pago = 0,
-       forma_pagamento = NULL, pago_em = NULL WHERE id = ? AND tenant_id = ?`,
+       valor_centavos = 0, pago = 0, forma_pagamento = NULL, pago_em = NULL,
+       pagamento_adiantado = 0, valor_adiantado_centavos = 0,
+       forma_adiantado = NULL, adiantado_em = NULL,
+       encerrado_em = ?, duracao_segundos = ?, atualizado_em = ?
+       WHERE id = ? AND tenant_id = ?`,
     ).run(motivo, endedAt, duration, nowIso(), id, tenantId);
     if (row.status === 'em_andamento') {
       const remaining = db
@@ -610,11 +618,132 @@ export function cancelSession(db, tenantId, id, input, operator) {
     }
     logEvent(db, tenantId, id, 'cancelamento', operator.id, {
       motivo,
-      valorCentavos: row.valor_centavos,
-      valorAdiantadoCentavos: row.valor_adiantado_centavos || 0,
+      valorAnteriorCentavos: row.valor_centavos,
+      valorAdiantadoAnteriorCentavos: row.valor_adiantado_centavos || 0,
+      valorNovoCentavos: 0,
       statusAnterior: row.status,
       pagoAnterior: Boolean(row.pago),
       formaAnterior: row.forma_pagamento,
+      semCobranca: true,
+    });
+  });
+  run();
+  return getSessionById(db, tenantId, id);
+}
+
+export function transferSession(db, tenantId, id, input, operator) {
+  const targetId = Number(input.cart_id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    throw badRequest('Escolha o brinquedo de destino.');
+  }
+  const motivo = input.motivo ? String(input.motivo).trim().slice(0, 200) : null;
+
+  const run = db.transaction(() => {
+    const row = db
+      .prepare(
+        `SELECT s.*, c.codigo AS cart_codigo FROM sessions s
+         JOIN carts c ON c.id = s.cart_id
+         WHERE s.id = ? AND s.tenant_id = ? AND s.status = 'em_andamento'
+           AND s.excluida_em IS NULL`,
+      )
+      .get(id, tenantId);
+    if (!row) throw notFound('Sessão ativa não encontrada.');
+    if (Number(row.cart_id) === targetId) {
+      throw badRequest('Escolha um brinquedo de destino diferente do atual.');
+    }
+
+    const target = db
+      .prepare(
+        `SELECT c.*, cat.ativo AS category_ativa FROM carts c
+         JOIN categories cat ON cat.id = c.category_id
+         WHERE c.id = ? AND c.tenant_id = ? AND c.excluido_em IS NULL`,
+      )
+      .get(targetId, tenantId);
+    if (!target) throw notFound('Brinquedo de destino não encontrado.');
+    if (!target.category_ativa) throw badRequest('A categoria do brinquedo de destino está inativa.');
+    if (target.status === 'carregando' || target.status === 'manutencao') {
+      throw conflict(
+        'O brinquedo de destino não está disponível para aluguel.',
+        'carrinho_indisponivel',
+      );
+    }
+
+    const capacity = cartCapacity(target);
+    const targetActive = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sessions
+         WHERE tenant_id = ? AND cart_id = ?
+           AND status = 'em_andamento' AND excluida_em IS NULL`,
+      )
+      .get(tenantId, target.id).n;
+    if (targetActive >= capacity) {
+      throw conflict(
+        capacity === 1
+          ? 'O brinquedo de destino já está em uso.'
+          : 'O equipamento de destino está lotado.',
+        'equipamento_lotado',
+      );
+    }
+
+    const now = nowIso();
+    db.prepare(
+      'UPDATE sessions SET cart_id = ?, atualizado_em = ? WHERE id = ? AND tenant_id = ?',
+    ).run(target.id, now, id, tenantId);
+
+    // O brinquedo antigo volta a ficar disponível quando não há mais sessões
+    // ativas nele. O destino passa para "em uso" sem alterar o timer da sessão.
+    const oldCart = db
+      .prepare('SELECT status FROM carts WHERE id = ? AND tenant_id = ?')
+      .get(row.cart_id, tenantId);
+    const oldRemaining = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sessions
+         WHERE tenant_id = ? AND cart_id = ?
+           AND status = 'em_andamento' AND excluida_em IS NULL`,
+      )
+      .get(tenantId, row.cart_id).n;
+    const oldNextStatus = oldRemaining > 0 ? 'em_uso' : 'disponivel';
+    if (oldCart?.status !== oldNextStatus) {
+      db.prepare(
+        'UPDATE carts SET status = ?, atualizado_em = ? WHERE id = ? AND tenant_id = ?',
+      ).run(oldNextStatus, now, row.cart_id, tenantId);
+      logCartStatus(
+        db,
+        tenantId,
+        row.cart_id,
+        oldCart?.status || 'em_uso',
+        oldNextStatus,
+        'transferencia_saida',
+        motivo,
+        operator.id,
+      );
+    }
+
+    if (target.status !== 'em_uso') {
+      db.prepare(
+        "UPDATE carts SET status = 'em_uso', atualizado_em = ? WHERE id = ? AND tenant_id = ?",
+      ).run(now, target.id, tenantId);
+      logCartStatus(
+        db,
+        tenantId,
+        target.id,
+        target.status || 'disponivel',
+        'em_uso',
+        'transferencia_entrada',
+        motivo,
+        operator.id,
+      );
+    }
+
+    logEvent(db, tenantId, id, 'transferencia', operator.id, {
+      deCartId: row.cart_id,
+      deCartCodigo: row.cart_codigo || null,
+      paraCartId: target.id,
+      paraCartCodigo: target.codigo || null,
+      motivo,
+      iniciadoEm: row.iniciado_em,
+      fimPrevistoEm: row.fim_previsto_em || null,
+      timerPreservado: true,
     });
   });
   run();

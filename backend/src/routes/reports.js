@@ -8,7 +8,7 @@ export function createReportsRouter(db) {
   const router = Router();
   router.use(requireAdmin);
 
-  router.get('/summary', (req, res, next) => {
+  function summaryHandler(req, res, next) {
     try {
       const toKey = req.query.to ? String(req.query.to) : localDateKey();
       const fromKey = req.query.from ? String(req.query.from) : addDaysKey(toKey, -6);
@@ -21,7 +21,12 @@ export function createReportsRouter(db) {
     } catch (err) {
       next(err);
     }
-  });
+  }
+
+  router.get('/summary', summaryHandler);
+  // Alias usado pela nomenclatura do módulo financeiro. Mantém a mesma
+  // proteção de admin do restante do router.
+  router.get('/financeiro', summaryHandler);
 
   return router;
 }

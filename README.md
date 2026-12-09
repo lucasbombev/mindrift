@@ -19,7 +19,7 @@ sessões, caixa e configurações. Um administrador **nunca** acessa dados de ou
 - **Som configurável** por tenant e por usuário (6 sons locais, volume, vibração e repetição).
 - **Operador pode alterar status** do brinquedo com motivo e histórico (`CartStatusEvent`).
 - **Nome Leao Brinquedos** em toda a interface, PWA e manifest.
-- **Menu reorganizado**: Início, Escanear, Em uso, Histórico e Mais; Relatórios/Caixa em **Mais → Administração**.
+- **Menu reorganizado**: Alugar (home), Em uso, Histórico e Mais; Relatórios/Caixa em **Mais → Administração**.
 - **Timer livre** (0 minutos) progressivo, sem fim previsto, encerrado manualmente com valor informado.
 - **Web Push** opcional para avisar o tempo esgotado com o app fechado.
 
@@ -28,11 +28,11 @@ sessões, caixa e configurações. Um administrador **nunca** acessa dados de ou
 ## 0. Identidade e navegação
 
 - Nome do app: **Leao Brinquedos** (título da aba, logo, login, manifest, health e documentação).
-- Menu superior: **Início · Escanear · Em uso · Histórico · Mais**.
+- Menu superior: **Alugar · Em uso · Histórico · Mais**. A rota `/` abre direto a tela de aluguel.
 - **Mais → Administração** (admin): Relatórios, Caixa, Brinquedos, Categorias, Planos, QR Codes,
   Usuários e Ajustes.
 - **Em uso** lista todas as sessões ativas com foto, brinquedo, cliente, timer (regressivo ou livre)
-  e botão **Encerrar aluguel**.
+  e os botões **Renovar**, **Transferir**, **Encerrar aluguel** e **Cancelar**.
 
 ---
 
@@ -207,8 +207,10 @@ um registro de auditoria; ao sair, o acesso é encerrado e o token deixa de func
 - **Mais → Brinquedos**: além de código, foto e status, cada brinquedo aceita uma
   **descrição breve** opcional (ex.: “Carrinho vermelho”). Ela aparece abaixo do código nos cards do
   painel e do cadastro — útil quando a foto não carrega.
-- O dashboard tem filtros por **categoria** e por **status**, persistidos por usuário no `localStorage`.
-- A aba **Em uso** tem **Renovar** (para timers com fim previsto) e **Encerrar**, e atualiza por Socket.IO.
+- A tela **Alugar** tem busca por código/descrição e filtros por categoria; a lista mostra apenas
+  brinquedos prontos para uma nova entrada.
+- A aba **Em uso** tem **Renovar** (para timers com fim previsto), **Transferir**, **Encerrar** e
+  **Cancelar** (sem cobrança), e atualiza por Socket.IO.
 - **Mais → Planos**: um plano pode ser:
   - **global** (`category_id = NULL`): vale para todas as categorias;
   - **específico**: aparece e é aceito somente para brinquedos daquela categoria.
@@ -230,12 +232,14 @@ Categorias iniciais:
 
 ### Iniciar aluguel
 
-- Pelo dashboard: **Novo aluguel** abre o fluxo guiado, com foco no QR Code. O botão
-  **Escanear QR Code** vai direto para a câmera e o link **Ver lista de brinquedos** abre uma busca
-  por código/descrição, com filtros por categoria e grade compacta (apenas brinquedos prontos para
-  alugar).
-- Também pelo atalho **Alugar** no menu inferior do celular.
-- Pelo QR: **Escanear** → câmera → tela do brinquedo → **Iniciar aluguel agora**.
+- Ao entrar no app, a rota `/` abre **Alugar**. O dashboard antigo foi retirado do menu; `/dashboard`
+  redireciona para a tela de aluguel.
+- **Escanear QR Code** abre a câmera em um modal na própria tela, sem trocar de rota. Ao ler o QR,
+  o modal fecha, a busca abre e o brinquedo é selecionado automaticamente para iniciar o aluguel.
+- **Ver lista de brinquedos** tem o mesmo destaque do botão de QR e abre a busca por
+  código/descrição, com filtros por categoria e grade compacta (apenas brinquedos prontos para alugar).
+- Pelo QR impresso: abrir a etiqueta leva à tela do brinquedo e a **Iniciar aluguel agora** continua
+  disponível como antes.
 - O nome do cliente é **opcional**; se vazio, a UI mostra **“Cliente não informado”**.
 - Escolha plano (filtrado pela categoria) ou valor avulso.
 - Em **Outro valor**, digite **0 minutos** para iniciar um **timer livre**: o tempo conta para cima,
@@ -254,6 +258,16 @@ O pagamento pode ser recebido no encerramento ou ficar pendente no histórico. O
 status escolhido independentemente do pagamento. Em timer livre, o operador informa o **valor a
 cobrar** no encerramento; a duração decorrida aparece no modal.
 
+### Cancelar e transferir (Em uso)
+
+- **Cancelar**: encerra a sessão na hora, grava status `cancelada`, zera o valor e qualquer
+  adiantado, e registra motivo + valores anteriores no `SessionEvent`. Nada entra no caixa.
+- **Transferir**: escolhe um brinquedo de destino com vaga. O `session_events` registra de onde veio
+  e para onde foi; o timer, o início e o término previsto **não são resetados**. A sessão mantém o
+  mesmo ID e apenas o `cart_id` muda.
+- Operadores podem cancelar/transferir a sessão ativa. Cancelar uma sessão já encerrada (correção de
+  histórico) continua exclusivo do admin.
+
 ### Outros status e menu ⋮
 
 - **Carregando:** o operador pode fazer check-in pelo scan com **Marcar como Disponível**.
@@ -268,8 +282,9 @@ cobrar** no encerramento; a duração decorrida aparece no modal.
 
 ### QR sem câmera
 
-A tela **Escanear** sempre mostra o campo **“Sem câmera? Digite o código”**. Digitar `D01`, por
-exemplo, abre o mesmo fluxo do QR.
+O modal do scanner sempre mostra o campo **“Sem câmera? Digite o código”**. Digitar `D01`, por
+exemplo, seleciona o mesmo brinquedo sem abrir a câmera. A rota antiga `/scan` redireciona para a
+tela de Alugar; os links de etiquetas (`/scan/<token>`) continuam funcionando.
 
 ---
 
@@ -299,11 +314,11 @@ funcionará no celular; gere novamente pelo endereço HTTPS correto.
 
 ### Scan
 
-1. **Mais → Escanear** (ou o item **Escanear** no menu).
-2. Toque em **Abrir câmera e escanear** e permita a câmera.
-3. O app lê a URL, chama `GET /api/scan/:qr_token` autenticado e abre a tela pelo status.
+1. Na tela **Alugar**, toque em **Escanear QR Code**. A câmera abre em um modal, sem trocar de rota.
+2. Permita a câmera; o app lê a URL e chama `GET /api/scan/:qr_token` autenticado.
+3. O modal fecha, a busca de brinquedos abre e o equipamento lido fica selecionado para o aluguel.
 4. Se o token for de outro negócio: **“QR não reconhecido neste negócio.”**
-5. Se a câmera falhar, use o código manual.
+5. Se a câmera falhar, use o código manual no próprio modal do scanner.
 
 A câmera exige HTTPS (Tailscale) ou `localhost`. `html5-qrcode` funciona em Chrome Android e Safari
 iOS sem app nativo.
@@ -499,7 +514,8 @@ servidor mostra `[push] teste manual ... enviados=... falhas=...`.
 | Iniciar/renovar/encerrar sessão | ❌ | ✅ | ✅ |
 | Registrar pagamento | ❌ | ✅ | ✅ |
 | Desmarcar pagamento / editar valor | ❌ | ✅ | ❌ |
-| Cancelar/excluir sessão | ❌ | ✅ | ❌ |
+| Cancelar sessão ativa (sem cobrança) / transferir | ❌ | ✅ | ✅ |
+| Cancelar sessão já encerrada / excluir sessão | ❌ | ✅ | ❌ |
 | Caixa, relatórios, configurações | ❌ | ✅ | ❌ |
 | QR Codes / imprimir etiquetas | ❌ | ✅ | ❌ |
 | Alterar status do brinquedo (sem sessão) | ❌ | ✅ | ✅ |
@@ -527,7 +543,7 @@ A migração é automática, transacional e idempotente. Ela detecta banco legad
 (`default`). O admin atual continua no tenant default; o superadmin é criado pelo seed.
 
 Detalhes e rollback: **[backend/migrations/MIGRACAO.md](backend/migrations/MIGRACAO.md)**.
-Schema de referência: **[001_multi_tenant.sql](backend/migrations/001_multi_tenant.sql)** (v3), **[002_superadmin_system_sounds.sql](backend/migrations/002_superadmin_system_sounds.sql)** (v4), **[003_timer_livre_push.sql](backend/migrations/003_timer_livre_push.sql)** (v5) e **[004_superadmin_password_audit.sql](backend/migrations/004_superadmin_password_audit.sql)** (v6), **[005_push_enabled.sql](backend/migrations/005_push_enabled.sql)** (v7) e **[006_capacidade_coletiva.sql](backend/migrations/006_capacidade_coletiva.sql)** (v8).
+Schema de referência: **[001_multi_tenant.sql](backend/migrations/001_multi_tenant.sql)** (v3), **[002_superadmin_system_sounds.sql](backend/migrations/002_superadmin_system_sounds.sql)** (v4), **[003_timer_livre_push.sql](backend/migrations/003_timer_livre_push.sql)** (v5), **[004_superadmin_password_audit.sql](backend/migrations/004_superadmin_password_audit.sql)** (v6), **[005_push_enabled.sql](backend/migrations/005_push_enabled.sql)** (v7), **[006_capacidade_coletiva.sql](backend/migrations/006_capacidade_coletiva.sql)** (v8), **[007_descricao_brinquedo.sql](backend/migrations/007_descricao_brinquedo.sql)** (v9) e **[008_transferencia_sessao.sql](backend/migrations/008_transferencia_sessao.sql)** (v10).
 
 ### Restauração manual
 
@@ -572,7 +588,7 @@ Antes de começar: `npm start`, `tailscale serve --bg 3000`, abra o HTTPS no cel
 **Categorias**
 - [ ] Admin cria “Bicicleta”; ela aparece no cadastro de brinquedo.
 - [ ] Cadastrar brinquedo com Bicicleta; o card mostra ícone/cor.
-- [ ] No dashboard, filtrar por Bicicleta e por status; combinar os dois.
+- [ ] Na tela **Alugar**, filtrar por Bicicleta e confirmar que só aparecem brinquedos da categoria.
 - [ ] Criar plano específico de Bicicleta e um global; iniciar aluguel de Bicicleta e conferir que
       só aparecem os dois.
 - [ ] Tentar iniciar Bicicleta com plano de Drift (API/console) deve falhar.
@@ -625,8 +641,8 @@ Antes de começar: `npm start`, `tailscale serve --bg 3000`, abra o HTTPS no cel
 
 **Identidade, menu e timer livre**
 - [ ] Título/logo/manifest mostram **Leao Brinquedos**.
-- [ ] Menu superior mostra **Início, Escanear, Em uso, Histórico, Mais**; Relatórios/Caixa estão em Mais → Administração.
-- [ ] A tela **Em uso** lista todos os aluguéis ativos com foto e timer; **Renovar** e **Encerrar aluguel** funcionam.
+- [ ] Login cai direto em **Alugar**; o menu mostra **Alugar, Em uso, Histórico, Mais** e não existe mais **Início**.
+- [ ] A tela **Em uso** lista todos os aluguéis ativos com foto e timer; **Renovar**, **Transferir**, **Encerrar** e **Cancelar** funcionam.
 - [ ] Filtrar por Drift + Disponível, navegar para Histórico e voltar: os filtros continuam ativos.
 - [ ] Iniciar com **0 minutos** mostra **Timer livre**, conta para cima, continua sem fim previsto e
       só encerra no botão; digitar o valor no encerramento atualiza o caixa.

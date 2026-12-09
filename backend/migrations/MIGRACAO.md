@@ -168,3 +168,12 @@ tela de brinquedos, ajudando a identificar o equipamento quando a foto falha.
 O runner cria backup antes do `ALTER TABLE` e registra a versão 9.
 
 Schema de referência: [`007_descricao_brinquedo.sql`](./007_descricao_brinquedo.sql).
+
+## Migração 008 (v10) — transferência de brinquedo
+
+A sessão pode trocar de brinquedo sem resetar o timer: o `session_events` passa
+a aceitar o tipo `transferencia`, com payload contendo o brinquedo de origem,
+o destino e o motivo opcional. O runner reconstrói a tabela com backup
+automático, preservando IDs, payloads e datas dos eventos existentes.
+
+Schema de referência: [`008_transferencia_sessao.sql`](./008_transferencia_sessao.sql).

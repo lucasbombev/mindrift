@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { statusLabel } from '../lib/format.js';
+import { useToast } from '../context/ToastContext.jsx';
 import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { SafeImage } from '../components/SafeImage.jsx';
+import { QrScannerModal } from '../components/QrScannerModal.jsx';
 import { StartSessionModal } from '../components/sessionModals.jsx';
 
 function normalizeText(value) {
@@ -64,6 +66,7 @@ function RentalCartCard({ cart, onChoose }) {
 
 export function NewRentalPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [view, setView] = useState('home');
   const [carts, setCarts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -72,6 +75,7 @@ export function NewRentalPage() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [selectedCart, setSelectedCart] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,9 +95,8 @@ export function NewRentalPage() {
   }, []);
 
   useEffect(() => {
-    if (view === 'list' && carts.length === 0) load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, load]);
+    load();
+  }, [load]);
 
   const startableCarts = useMemo(() => carts.filter(isStartable), [carts]);
 
@@ -114,9 +117,41 @@ export function NewRentalPage() {
     setCategoryFilter('all');
   };
 
+  const handleScannedToken = async (token) => {
+    try {
+      const data = await api.get(`/scan/${encodeURIComponent(token)}`);
+      const cart = data.cart;
+      setScannerOpen(false);
+      if (!cart) {
+        toast('QR não encontrado para este negócio.', { type: 'error' });
+        return;
+      }
+      if (!isStartable(cart)) {
+        setView('list');
+        toast(
+          `${cart.codigo} não está disponível para um novo aluguel. Use "Em uso" para renovar, transferir ou encerrar.`,
+          { type: 'warning', title: 'Brinquedo indisponível' },
+        );
+        return;
+      }
+
+      setCarts((current) => {
+        const exists = current.some((item) => item.id === cart.id);
+        if (!exists) return [cart, ...current];
+        return current.map((item) => (item.id === cart.id ? { ...item, ...cart } : item));
+      });
+      setQuery('');
+      setCategoryFilter('all');
+      setView('list');
+      setSelectedCart(cart);
+    } catch (err) {
+      toast(err.message, { type: 'error', title: 'Não foi possível ler o QR' });
+    }
+  };
+
   const handleStarted = () => {
     setSelectedCart(null);
-    navigate('/');
+    navigate('/em-uso');
   };
 
   return (
@@ -126,17 +161,15 @@ export function NewRentalPage() {
         eyebrow="Operação"
         subtitle={
           view === 'home'
-            ? 'Comece pelo QR Code: é o caminho mais rápido e à prova de frota grande.'
+            ? 'Escaneie o QR ou busque na lista. Só aparecem brinquedos prontos para alugar.'
             : 'Busque pelo código, nome ou descrição. Só aparecem brinquedos prontos para alugar.'
         }
         actions={
-          <Button
-            variant="ghost"
-            icon={view === 'home' ? 'home' : 'chevronLeft'}
-            onClick={() => (view === 'home' ? navigate('/') : setView('home'))}
-          >
-            {view === 'home' ? 'Voltar ao painel' : 'Voltar'}
-          </Button>
+          view === 'list' ? (
+            <Button variant="ghost" icon="chevronLeft" onClick={() => setView('home')}>
+              Voltar
+            </Button>
+          ) : null
         }
       />
 
@@ -154,13 +187,14 @@ export function NewRentalPage() {
             Aponte a câmera para o QR colado no brinquedo. O aluguel já abre no
             equipamento certo, sem procurar em uma lista enorme.
           </p>
-          <Button size="lg" icon="camera" block onClick={() => navigate('/scan')}>
-            Escanear QR Code
-          </Button>
-          <button type="button" className="rental-list-link" onClick={openList}>
-            <Icon name="search" size={18} />
-            Ver lista de brinquedos
-          </button>
+          <div className="rental-scan-card__actions">
+            <Button size="lg" icon="camera" block onClick={() => setScannerOpen(true)}>
+              Escanear QR Code
+            </Button>
+            <Button size="lg" icon="search" block onClick={openList}>
+              Ver lista de brinquedos
+            </Button>
+          </div>
         </section>
       ) : (
         <div className="rental-picker">
@@ -173,7 +207,7 @@ export function NewRentalPage() {
                 placeholder="Buscar por código ou descrição…"
                 aria-label="Buscar brinquedo"
                 maxLength={60}
-                autoFocus
+                autoFocus={!selectedCart}
                 inputMode="search"
               />
               {query && (
@@ -187,7 +221,7 @@ export function NewRentalPage() {
                 </button>
               )}
             </div>
-            <Button variant="secondary" icon="camera" onClick={() => navigate('/scan')}>
+            <Button variant="secondary" icon="camera" onClick={() => setScannerOpen(true)}>
               Escanear
             </Button>
           </div>
@@ -277,6 +311,12 @@ export function NewRentalPage() {
             : 'A busca mostra apenas equipamentos disponíveis para uma nova entrada.'}
         </p>
       </div>
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={handleScannedToken}
+      />
 
       {selectedCart && (
         <StartSessionModal

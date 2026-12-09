@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useNow } from '../hooks/useServerClock.js';
 import { brl, clientName, formatCountdown, formatElapsed, formatTime, paymentLabel, statusLabel } from '../lib/format.js';
-import { Badge, Button, Field, InlineError, InfoNote, Input, PageHeader, Spinner } from '../components/ui.jsx';
+import { Badge, Button, Field, InlineError, InfoNote, Input, Spinner } from '../components/ui.jsx';
 import { Icon } from '../components/Icons.jsx';
 import {
   EditClientModal,
@@ -14,20 +14,6 @@ import {
   RenewSessionModal,
   StartSessionModal,
 } from '../components/sessionModals.jsx';
-
-function tokenFromText(text) {
-  const raw = String(text || '').trim();
-  try {
-    const url = new URL(raw);
-    const match = url.pathname.match(/\/scan\/([^/?#]+)/);
-    if (match) return decodeURIComponent(match[1]);
-  } catch {
-    /* não é URL */
-  }
-  const match = raw.match(/\/scan\/([^/?#]+)/);
-  if (match) return decodeURIComponent(match[1]);
-  return /^[a-zA-Z0-9-]{8,}$/.test(raw) ? raw : null;
-}
 
 function ScanResult({ token, onScanAnother }) {
   const { isAdmin } = useAuth();
@@ -82,8 +68,8 @@ function ScanResult({ token, onScanAnother }) {
           <h1>QR não reconhecido neste negócio</h1>
           <p>{error}</p>
           <div className="scan-result__actions">
-            <Button icon="scan" onClick={onScanAnother}>Escanear outro</Button>
-            <Button variant="secondary" icon="home" onClick={() => window.location.assign('/')}>Voltar ao painel</Button>
+            <Button icon="scan" onClick={onScanAnother}>Abrir Alugar</Button>
+            <Button variant="secondary" icon="home" onClick={() => window.location.assign('/')}>Voltar ao início</Button>
           </div>
         </div>
       </div>
@@ -112,7 +98,7 @@ function ScanResult({ token, onScanAnother }) {
     <div className="container scan-result">
       <div className="scan-result__top">
         <button type="button" className="back-link" onClick={onScanAnother}>
-          <Icon name="chevronLeft" size={18} /> Escanear outro
+          <Icon name="chevronLeft" size={18} /> Voltar para Alugar
         </button>
         <span className="scan-result__tenant">{data.tenant?.nome}</span>
       </div>
@@ -305,145 +291,9 @@ function ScanResult({ token, onScanAnother }) {
   );
 }
 
-function ScannerView() {
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  const [scanning, setScanning] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [cameraError, setCameraError] = useState('');
-  const [manualCode, setManualCode] = useState('');
-  const [manualLoading, setManualLoading] = useState(false);
-  const scannerRef = useRef(null);
-
-  const stopScanner = useCallback(async () => {
-    const scanner = scannerRef.current;
-    scannerRef.current = null;
-    setScanning(false);
-    if (scanner) {
-      try { await scanner.stop(); } catch { /* já parado */ }
-      try { scanner.clear(); } catch { /* noop */ }
-    }
-  }, []);
-
-  useEffect(() => () => { stopScanner(); }, [stopScanner]);
-
-  const handleDecoded = useCallback(async (text) => {
-    const token = tokenFromText(text);
-    if (!token) {
-      toast('Este QR não parece ser de um equipamento.', { type: 'error' });
-      return;
-    }
-    await stopScanner();
-    navigate(`/scan/${encodeURIComponent(token)}`);
-  }, [navigate, stopScanner, toast]);
-
-  const startCamera = async () => {
-    setCameraError('');
-    setStarting(true);
-    try {
-      const { Html5Qrcode } = await import('html5-qrcode');
-      const scanner = new Html5Qrcode('qr-reader');
-      scannerRef.current = scanner;
-      setScanning(true);
-      await new Promise((resolve) => setTimeout(resolve, 80));
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        (decoded) => { handleDecoded(decoded); },
-        () => {},
-      );
-    } catch (err) {
-      setScanning(false);
-      setCameraError(
-        'Não foi possível abrir a câmera. Verifique a permissão ou use o código do brinquedo abaixo.',
-      );
-      try { await scannerRef.current?.clear(); } catch { /* noop */ }
-      scannerRef.current = null;
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const manualSubmit = async (event) => {
-    event.preventDefault();
-    const code = manualCode.trim();
-    if (!code) return;
-    setManualLoading(true);
-    try {
-      const data = await api.get(`/scan/code/${encodeURIComponent(code)}`);
-      navigate(`/scan/${encodeURIComponent(data.cart.qrToken)}`);
-    } catch (err) {
-      toast(err.message, { type: 'error' });
-    } finally {
-      setManualLoading(false);
-    }
-  };
-
-  return (
-    <div className="container scan-page">
-      <PageHeader
-        title="Escanear"
-        subtitle="Aponte a câmera para o QR do brinquedo. Escaneou, alugou."
-        eyebrow="Check-in e check-out"
-      />
-
-      <div className="scanner-card">
-        <div className="scanner-card__frame">
-          <div id="qr-reader" className={`qr-reader ${scanning ? '' : 'is-hidden'}`} />
-          {!scanning && (
-            <div className="scanner-placeholder">
-              <span className="scanner-placeholder__icon"><Icon name="scan" size={48} /></span>
-              <h2>Leitor de QR Code</h2>
-              <p>Use a câmera traseira do celular. Funciona no Chrome Android e Safari iOS.</p>
-              <Button size="lg" icon="camera" loading={starting} onClick={startCamera}>
-                {starting ? 'Abrindo câmera…' : 'Abrir câmera e escanear'}
-              </Button>
-            </div>
-          )}
-        </div>
-        {scanning && (
-          <Button variant="secondary" icon="close" onClick={stopScanner} block>
-            Fechar câmera
-          </Button>
-        )}
-        {cameraError && <InfoNote tone="warning" icon="alert">{cameraError}</InfoNote>}
-      </div>
-
-      <div className="scanner-manual">
-        <div className="scanner-manual__head">
-          <Icon name="keyboard" size={20} />
-          <div>
-            <strong>Sem câmera? Digite o código</strong>
-            <span>O mesmo fluxo abre a tela certa do brinquedo.</span>
-          </div>
-        </div>
-        <form onSubmit={manualSubmit} className="scanner-manual__form">
-          <Input
-            value={manualCode}
-            onChange={(event) => setManualCode(event.target.value.toUpperCase())}
-            placeholder="Ex.: D01"
-            maxLength={12}
-            autoCapitalize="characters"
-            disabled={manualLoading}
-          />
-          <Button type="submit" icon="arrowRight" loading={manualLoading}>Abrir</Button>
-        </form>
-      </div>
-
-      <div className="admin-hint">
-        <Icon name="info" size={17} />
-        <p>
-          O QR é exclusivo do seu negócio. Ao encerrar um aluguel, escolha em 1 toque o destino:
-          disponível, carregamento ou manutenção.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function ScanPage() {
   const { qrToken } = useParams();
   const navigate = useNavigate();
-  if (!qrToken) return <ScannerView />;
-  return <ScanResult token={qrToken} onScanAnother={() => navigate('/scan')} />;
+  if (!qrToken) return <Navigate to="/" replace />;
+  return <ScanResult token={qrToken} onScanAnother={() => navigate('/')} />;
 }

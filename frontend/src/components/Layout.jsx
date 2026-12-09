@@ -38,18 +38,9 @@ export function AppLayout() {
   }, [location.pathname]);
 
   const mainLinks = [
-    { to: '/', label: 'Início', icon: 'home', end: true },
-    { to: '/scan', label: 'Escanear', icon: 'scan' },
+    { to: '/', label: 'Alugar', icon: 'plus', end: true },
     { to: '/em-uso', label: 'Em uso', icon: 'timer' },
     { to: '/historico', label: 'Histórico', icon: 'history' },
-  ];
-
-  // No celular o menu principal ganha o atalho de aluguel; no desktop o botão
-  // “Novo aluguel” do dashboard já cumpre esse papel e evita apertar o topbar.
-  const bottomLinks = [
-    mainLinks[0],
-    { to: '/novo-aluguel', label: 'Alugar', icon: 'plus' },
-    ...mainLinks.slice(1),
   ];
 
   const isMoreActive =
@@ -82,7 +73,7 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <NavLink to="/" className="topbar__brand" aria-label="Ir para o painel">
+        <NavLink to="/" className="topbar__brand" aria-label="Ir para a tela de aluguel">
           <Logo size={40} withWordmark />
         </NavLink>
 
@@ -145,7 +136,7 @@ export function AppLayout() {
       </main>
 
       <nav className="bottom-nav" aria-label="Navegação">
-        {bottomLinks.map((link) => (
+        {mainLinks.map((link) => (
           <NavLink
             key={link.to}
             to={link.to}

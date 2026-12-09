@@ -112,11 +112,13 @@ test('operador recebe 403 em todas as rotas administrativas', async () => {
     .set(auth(opToken));
   assert.equal(deleteSession.status, 403);
 
+  // Cancelar a sessão ativa agora é permitido ao operador; um ID inexistente
+  // chega ao serviço e retorna 404 (não é mais uma rota exclusiva de admin).
   const cancel = await request(ctx.app)
     .post('/api/sessions/9999/cancel')
     .set(auth(opToken))
     .send({ motivo: 'teste' });
-  assert.equal(cancel.status, 403);
+  assert.equal(cancel.status, 404);
 
   const editValue = await request(ctx.app)
     .patch('/api/sessions/9999/value')

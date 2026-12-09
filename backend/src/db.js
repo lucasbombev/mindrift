@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS session_events (
   tenant_id INTEGER NOT NULL REFERENCES tenants(id),
   session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   tipo TEXT NOT NULL CHECK (tipo IN (
-    'inicio', 'renovacao', 'encerramento', 'cancelamento',
+    'inicio', 'renovacao', 'transferencia', 'encerramento', 'cancelamento',
     'pagamento', 'edicao_valor', 'edicao_cliente', 'exclusao'
   )),
   payload_json TEXT,
@@ -622,6 +622,57 @@ function migrateV9(db, { makeBackup = true } = {}) {
   db.pragma('user_version = 9');
 }
 
+
+/** v10 — permite o tipo `transferencia` na auditoria de sessões. */
+function migrateV10(db, { makeBackup = true } = {}) {
+  const sql =
+    db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'session_events'")
+      .get()?.sql || '';
+  const needsRebuild = Boolean(sql) && !/transferencia/.test(sql);
+  if (needsRebuild && makeBackup) createMigrationBackup(db);
+
+  if (needsRebuild) {
+    db.pragma('foreign_keys = OFF');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(`
+        CREATE TABLE session_events_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          tenant_id INTEGER NOT NULL REFERENCES tenants(id),
+          session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+          tipo TEXT NOT NULL CHECK (tipo IN (
+            'inicio', 'renovacao', 'transferencia', 'encerramento', 'cancelamento',
+            'pagamento', 'edicao_valor', 'edicao_cliente', 'exclusao'
+          )),
+          payload_json TEXT,
+          usuario_id INTEGER REFERENCES users(id),
+          criado_em TEXT NOT NULL
+        )
+      `);
+      db.exec(`
+        INSERT INTO session_events_new
+          (id, tenant_id, session_id, tipo, payload_json, usuario_id, criado_em)
+        SELECT id, tenant_id, session_id, tipo, payload_json, usuario_id, criado_em
+        FROM session_events
+      `);
+      db.exec('DROP TABLE session_events');
+      db.exec('ALTER TABLE session_events_new RENAME TO session_events');
+      db.exec('COMMIT');
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* noop */ }
+      db.pragma('foreign_keys = ON');
+      throw err;
+    }
+    db.pragma('foreign_keys = ON');
+  }
+
+  db.exec(SCHEMA_TABLES);
+  db.exec(SCHEMA_INDEXES);
+  db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (10, ?)').run(nowIso());
+  db.pragma('user_version = 10');
+}
+
 export function ensureDefaultTenant(db) {
   let tenant = db.prepare("SELECT * FROM tenants WHERE slug = 'default'").get();
   if (!tenant) {
@@ -657,6 +708,7 @@ export function openDb(filePath = config.dbPath) {
     migrateV7(db, { makeBackup: usersExist });
     migrateV8(db, { makeBackup: usersExist });
     migrateV9(db, { makeBackup: usersExist });
+    migrateV10(db, { makeBackup: usersExist });
     ensureDefaultTenant(db);
   } else {
     migrateLegacy(db);
@@ -667,6 +719,7 @@ export function openDb(filePath = config.dbPath) {
     migrateV7(db, { makeBackup: false });
     migrateV8(db, { makeBackup: false });
     migrateV9(db, { makeBackup: false });
+    migrateV10(db, { makeBackup: false });
   }
 
   return db;

@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import { ZodError } from 'zod';
 import multer from 'multer';
 import { config } from './config.js';
-import { requireAuth, requireSuperadmin, requireTenant } from './middleware/auth.js';
+import { requireAuth, requireAdmin, requireSuperadmin, requireTenant } from './middleware/auth.js';
 import { HttpError } from './utils/errors.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createPublicRouter } from './routes/public.js';
@@ -137,8 +137,12 @@ export function createApp({ db }) {
   app.use('/api/preferences', createPreferencesRouter(db));
   app.use('/api/push', createPushRouter(db));
   app.use('/api/sessions', createSessionsRouter(db));
-  app.use('/api/reports', createReportsRouter(db));
-  app.use('/api/cash', createCashRouter(db));
+  app.use('/api/reports', requireAdmin, createReportsRouter(db));
+  // Alias de nomenclatura do módulo financeiro (mantém o mesmo RBAC).
+  app.use('/api/relatorios', requireAdmin, createReportsRouter(db));
+  app.use('/api/cash', requireAdmin, createCashRouter(db));
+  // Alias em português para integrações/atalhos antigos.
+  app.use('/api/caixa', requireAdmin, createCashRouter(db));
   app.use('/api/settings', createSettingsRouter(db));
 
   app.use('/api', (_req, res) => {

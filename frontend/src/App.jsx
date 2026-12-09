@@ -6,7 +6,6 @@ import { AppLayout } from './components/Layout.jsx';
 import { ForcedPasswordChange } from './components/ChangePassword.jsx';
 import { Button, LoadingScreen, PageHeader, Spinner } from './components/ui.jsx';
 import { Icon, Logo } from './components/Icons.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
 import { ActiveSessionsPage } from './pages/ActiveSessionsPage.jsx';
 import { HistoryPage } from './pages/HistoryPage.jsx';
 import { ReportsPage } from './pages/ReportsPage.jsx';
@@ -65,7 +64,7 @@ function NotFoundPage() {
         <h1>Página não encontrada</h1>
         <p>O endereço que você tentou abrir não existe neste app.</p>
         <Button icon="home" onClick={() => navigate('/')}>
-          Voltar ao painel
+          Ir para Alugar
         </Button>
       </div>
     </div>
@@ -110,11 +109,12 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="dashboard" element={<DashboardPage />} />
+        <Route index element={<NewRentalPage />} />
+        <Route path="home" element={<Navigate to="/" replace />} />
+        <Route path="dashboard" element={<Navigate to="/" replace />} />
         <Route path="em-uso" element={<ActiveSessionsPage />} />
         <Route path="novo-aluguel" element={<NewRentalPage />} />
-        <Route path="scan" element={<ScanPage />} />
+        <Route path="scan" element={<Navigate to="/" replace />} />
         <Route path="scan/:qrToken" element={<ScanPage />} />
         <Route path="historico" element={<HistoryPage />} />
         <Route path="login" element={<Navigate to="/" replace />} />
